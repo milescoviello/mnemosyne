@@ -3,8 +3,9 @@ name: release (intel mac)
 # Built on an Apple Silicon runner, cross-compiled for Intel. It used to ask
 # for macos-13, an Intel runner GitHub has retired: the job queued and never
 # ran, so no release ever carried an Intel Mac binary, and the installer on
-# one fell back to building from source -- or, with no Rust, told you to ask
-# for a platform that was supposedly already built.
+# one fell back to building from source -- or, with no Rust, said to ask for
+# a platform that was supposedly already built. macos-14 has since been
+# retired the same way, so this follows macos-latest.
 #
 # It stays a workflow of its own so that if the cross-build ever breaks, the
 # other three platforms still ship.
@@ -19,7 +20,7 @@ permissions:
 
 jobs:
   intel-mac:
-    runs-on: macos-14
+    runs-on: macos-latest
     continue-on-error: true
     timeout-minutes: 30
     steps:

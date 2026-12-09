@@ -27,7 +27,7 @@ jobs:
           #
           # Intel macOS is cross-built by release-intel-mac.yml, on its own
           # so that a problem there cannot hold up the rest.
-          - os: macos-14
+          - os: macos-latest
             target: aarch64-apple-darwin
             asset: mnemosyne-aarch64-macos
     runs-on: ${{ matrix.os }}
