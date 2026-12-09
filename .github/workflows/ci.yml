@@ -10,7 +10,8 @@ env:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    # ubuntu-24.04 until #6 (named tmux sessions under tmux 3.6) is fixed
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
