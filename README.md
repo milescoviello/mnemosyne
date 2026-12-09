@@ -11,13 +11,13 @@
 [![release](https://img.shields.io/github/v/release/milescoviello/mnemosyne?color=b8892f)](https://github.com/milescoviello/mnemosyne/releases/latest)
 [![license](https://img.shields.io/badge/license-MIT-b8892f)](LICENSE)
 
-A terminal browser for your Claude Code history. Every session you have ever
-run, across every folder, in one searchable list — with favourites, tags,
+A terminal browser for Claude Code history. Every session ever run, across
+every folder, in one searchable list — with favourites, tags,
 full-text search inside the conversations, and one keypress to reattach.
 
 Claude Code writes every session to `~/.claude/projects/<encoded-cwd>/<uuid>.jsonl`
 and nothing is lost on reboot. But `claude --resume` only lists sessions for the
-directory you happen to be standing in, so there is no way to see the whole
+current directory, so there is no way to see the whole
 picture. `mnemosyne` is that missing view.
 
 ![the session list](docs/list.png)
@@ -31,16 +31,16 @@ mn
 
 One idea runs through it: **the gold leaf**. The Orphic tablets were thin
 leaves of gold buried with the dead, telling them which spring to drink from
-in the underworld — not Lethe's, which makes you forget, but Mnemosyne's,
-which lets you remember. A tool for finding what you did is struck from one.
+in the underworld — not Lethe's, which brings forgetting, but Mnemosyne's,
+which brings memory. A tool for finding past work is struck from one.
 
 An **edge of gold** runs down the left, coloured by each session's age on a
 ramp from fresh leaf to tarnished bronze: today's are bright, last year's
-have gone dull. Age becomes something you see rather than read, and the age
+have gone dull. Age becomes something seen rather than read, and the age
 text sits on the same ramp. Subagents hang off their parent on a thinner `│`.
 
 Beside the gold are three colours, and each means one thing. **Lapis** is
-your own ink: tags, notes, and what you said. **Cypress** is alive: a session
+the user's own ink: tags, notes, and their prompts. **Cypress** is alive: a session
 running now, or a wsx workspace still there to go to. **Cinnabar**, the red
 ochre painted into the letters of Greek inscriptions, is what has been lost —
 a folder that no longer exists. Everything structural is stone.
@@ -57,80 +57,31 @@ No borders anywhere; structure comes from alignment.
 
 At a wide terminal a title column alone leaves a sixty-column void in every
 row, so the leftover space becomes a **LEFT OFF** column carrying the last
-thing you said. When a session has no AI title its opening prompt becomes the
+prompt. When a session has no AI title its opening prompt becomes the
 title, and that is often also the last prompt, so the duplicate is suppressed
 rather than printed twice. Below about 126 columns the column is dropped and
 the rail carries the cue instead.
 
-## Wide characters
-
-Columns are measured in terminal cells, not characters. CJK and emoji occupy
-two cells each, so a title of eight characters can be sixteen columns wide;
-measuring it as eight padded the row too narrow, slid every column after it
-to the left, and pushed the last one off the edge — where clipping hid the
-evidence. Titles are also stripped of control characters, which are counted
-when a column is measured, draw nothing, and would otherwise hand an `ESC`
-in a transcript straight to your terminal.
-
-## Mouse
-
-It is a pointer-driven list as much as a keyboard one.
-
-| | |
-|---|---|
-| click a row | select it |
-| double-click it | resume it |
-| right-click | favourite it |
-| wheel | scroll |
-| click a column heading | sort by that column |
-| click a `⌁n` count | open that session's subagents |
-| `M` | mouse off, so the terminal can select text again |
-
-## Tags
-
-Tags are the organising axis, not folders — most sessions tend to share one
-working directory, so the folder column is nearly constant while tags are not.
-
-`t` tags the session under the cursor, or **every session in the selection**
-if you have picked several with `space`. Inside that prompt, `-name` removes a
-tag and `old>new` renames one everywhere it appears, merging if the
-destination already exists. `T` filters to a single tag, with completion over
-the tags you already use.
-
-Everything clickable records its screen span as it draws, and the mouse
-handler tests against what was actually rendered — so the hit areas cannot
-drift out of step with the layout. Clicks and keys both dispatch through one
-`Action` enum, so the two can never disagree about what a command does.
-
-Mouse reporting takes over the terminal's own text selection, which is why
-`M` (or `--no-mouse`) exists. In most terminals holding shift while dragging
-also bypasses it.
-
-
-No borders, aligned columns, one footer line. The full key list lives behind
-`?` rather than permanently on screen.
-
-
 ## What it does
 
 **Finds things.** `/` filters by title, folder, branch, tag and note. `F`
-searches *inside* the conversations — the actual text of what you and Claude
+searches *inside* the conversations — the actual text of what the user and Claude
 said — across the whole corpus in about a fifth of a second. `m` switches that
 between three questions: what was *said*, which *files* a session actually
 edited, and which *tools* it used.
 
-**Remembers what matters to you.** `f` favourites a session and pins it to the
+**Remembers what matters.** `f` favourites a session and pins it to the
 top. `t` tags it; `T` filters to one tag. `N` attaches a private note. All of
 this lives in one small JSON file, separate from the disposable index.
 
-**Shows you the real titles.** Claude Code generates a title for each session
+**Shows the real titles.** Claude Code generates a title for each session
 and records it in the transcript. Most tools ignore it and fall back to the
 first user message, which turns a pasted multi-paragraph prompt into a useless
 list entry. `mnemosyne` uses the real title, plus the *last* prompt — the best
 single cue for "where was I".
 
 **Knows what's already running.** Live sessions are marked, and pressing enter
-on one tells you its pid instead of silently attaching a second client to the
+on one shows its pid instead of silently attaching a second client to the
 same transcript.
 
 **Knows wsx.** Sessions from [wsx](#wsx) workspaces are listed by repo and
@@ -138,7 +89,7 @@ workspace rather than by worktree path. `enter` on a live one switches to it
 in wsx, which is already running it, and an archived one resumes in its
 repo's checkout.
 
-**Opens where you want it.** `enter` resumes in this terminal, `ctrl+n` in a
+**Opens where it is wanted.** `enter` resumes in this terminal, `ctrl+n` in a
 new terminal window, `ctrl+t` in tmux, and `W` (or `ctrl+shift+t`) in a new
 terminal window *with tmux inside it* — the durable one, because closing the
 window leaves the session running. Either tmux route asks what to call the
@@ -165,10 +116,10 @@ That fetches a prebuilt static binary (checksum verified), installs it to
 `~/.local/bin/mnemosyne`, and wires up the `mn` shell function — dropping it
 into `~/.config/fish/functions/` for fish, and appending one `source` line to
 `.bashrc` / `.zshrc` for bash and zsh, since those have to source it for the
-`cd` to happen in your shell. Re-running is safe; the line is added once. No
+`cd` to happen in the calling shell. Re-running is safe; the line is added once. No
 Rust needed.
 
-From a clone, or to build it yourself:
+From a clone, or to build from source:
 
 ```sh
 git clone https://github.com/milescoviello/mnemosyne
@@ -183,16 +134,519 @@ Then:
 mn
 ```
 
-The shell function exists because `mnemosyne` cannot change your shell's
+The shell function exists because `mnemosyne` cannot change the calling shell's
 working directory — no child process can. The binary draws the interface on
 **stderr** and prints its decision to **stdout**; the function reads that and
-performs the `cd` plus `claude --resume` itself. It is a few lines long and
-you can read all of it in `shell/mn.fish`.
+performs the `cd` plus `claude --resume` itself. It is a few lines long;
+all of it is in `shell/mn.fish`.
+
+## Searching
+
+![searching inside the conversations](docs/search.png)
+
+`/` filters the list. Every word typed has to be found in one of a
+session's title, folder, branch, tags, note, last prompt or id, and the best
+match comes first. Titles, folders, branches and tags match loosely, so
+`mnbh` finds mn-bug-hunt, while the prose has to say the word. The fzf marks
+work too: `'exact`, `^start`, `end$` and `!not`.
+
+`F` searches *inside* the conversations.
+
+Several words find the sessions that have every one of them, anywhere in
+the conversation, and the index finds a word in its other forms —
+`installation` finds "install". Put words in quotes to find them together,
+as a phrase. What the index cannot take, and everything mode, is looked
+for as written.
+
+The best answer comes first, and `v` on it opens the conversation at the
+match rather than at its end; `n` and `N` step to the next match and back.
+What was searched for is drawn out in lapis wherever it shows — in the
+excerpt beside the list, the viewer, and a title that says it — and so are
+the letters `/` matched.
+
+Content search runs against a full-text index, so it answers in
+**milliseconds** rather than re-reading the corpus:
+
+| query over 1,084 transcripts | indexed | exhaustive scan |
+|---|---|---|
+| `checkpatch` | 0.002 s | 0.195 s |
+| `page fault` | 0.006 s | 0.69 s |
+| `the` | 0.03 s | 4.5 s |
+
+The index is small because a transcript is mostly not prose. Measured over a
+random sample here, **2.2%** of 2.5 GB is anything a person said — the rest is
+tool output, base64 and JSON. So the index holds what was said, thought, and
+run (text blocks, thinking blocks, and shell commands) and comes to about a
+tenth of the corpus.
+
+That is a deliberate trade: it does not cover tool *output*, which is the
+other 98%. `m` cycles the search between **content** (indexed), **file
+touched**, **tool used**, and **everything** — the last reads every byte and
+is the slow, complete one. A content search that finds nothing falls back to
+the exhaustive scan automatically rather than claiming there is nothing
+there.
+
+Two exclusions make the results worth trusting. Memory files and
+`<system-reminder>` blocks are injected into every session, so indexing them
+would make every session match any word in yours; they are stripped. And
+base64 image payloads spell short words by chance, so the exhaustive scan
+rejects matches inside them.
+
+## Tags
+
+Tags are the organising axis, not folders — most sessions tend to share one
+working directory, so the folder column is nearly constant while tags are not.
+
+`t` tags the session under the cursor, or **every session in the selection**
+when several are picked with `space`. Inside that prompt, `-name` removes a
+tag and `old>new` renames one everywhere it appears, merging if the
+destination already exists. `T` filters to a single tag, with completion over
+the tags already in use.
+
+Everything clickable records its screen span as it draws, and the mouse
+handler tests against what was actually rendered — so the hit areas cannot
+drift out of step with the layout. Clicks and keys both dispatch through one
+`Action` enum, so the two can never disagree about what a command does.
+
+Mouse reporting takes over the terminal's own text selection, which is why
+`M` (or `--no-mouse`) exists. In most terminals holding shift while dragging
+also bypasses it.
+
+
+No borders, aligned columns, one footer line. The full key list lives behind
+`?` rather than permanently on screen.
+
+## Mouse
+
+It is a pointer-driven list as much as a keyboard one.
+
+| | |
+|---|---|
+| click a row | select it |
+| double-click it | resume it |
+| right-click | favourite it |
+| wheel | scroll |
+| click a column heading | sort by that column |
+| click a `⌁n` count | open that session's subagents |
+| `M` | mouse off, so the terminal can select text again |
+
+## Opening several at once
+
+`enter` hands this terminal over, so the browser has to close for it. A
+window of its own does not: `ctrl+n`, `W` and `ctrl+shift+t` open the
+session elsewhere and **leave the picker where it is**, so a second and a
+third open without starting over.
+
+That works because the plan is streamed. `mnemosyne` prints each choice as
+it is made and keeps running; the shell reads the lines as they arrive
+rather than waiting for the process to exit, and only `here` and `tmux`
+arrive on the way out. Two details this depends on:
+
+- The shell's progress lines are held back until the browser has finished
+  with the screen. Printing them immediately drew over the interface, which
+  looked like the tool had half-crashed.
+- Inside `while read`, the loop's stdin *is* the pipe, so any command in the
+  body that reads stdin eats the next plan line — `tmux` does exactly that,
+  and the second window never opened. bash reads on fd 3; both shells give
+  the loop body `/dev/null` for input, which also stops it taking keystrokes
+  from the browser that is still running.
+
+## Starting up
+
+The list goes up from the cache, and any rescan runs behind it. That is the
+whole rule, and it is what keeps a start under a second whatever the index
+is doing.
+
+An update that changes what the scanner derives used to be the exception: the
+cached rows were thrown away, so there was nothing to draw and the animation
+sat there for twelve seconds re-reading 2.5GB — on this corpus, two
+transcripts alone are 403MB and 367MB. Rows written by an older scanner are
+kept and shown now. They are never *reused* to skip reading a file, and the
+new version is only recorded once a full rescan has actually happened, so
+the new logic cannot be skipped; the rows are just something honest to look
+at while it runs. The header says `indexing…` until it lands.
+
+The one case that still waits is a genuinely empty cache — a first run, or
+after deleting `index.db` — because there is nothing to show instead. There
+the animation reports progress, does not offer to skip (it would land on
+a screen that cannot change yet), and says the wait happens once. `ctrl+c`
+leaves at any point.
+
+## After a reboot
+
+A reboot takes every running session with it, and a list of two hundred
+transcripts cannot tell which three were actually open. So `mn` writes
+that down: every time it runs, and every time it launches something, the set
+of open sessions is recorded in `workspace.json`.
+
+After a reboot the line under the title says so:
+
+![the offer to reopen what was running before a reboot](docs/reopen.png)
+
+The marker is hollow rather than solid on purpose: `●` means *running now*
+everywhere else in the interface, and these are the sessions that are not.
+
+`r` opens each one in its own terminal window, running under tmux. Both
+halves matter: the window keeps it visible, and tmux makes closing
+the window — or the whole desktop session — leave the work running instead
+of killing it. `x` puts the offer away; `mn --reopen` still acts on it
+afterwards, which is what makes dismissing it safe. Either way it asks first,
+because restoring on login without asking means a pile of windows and a
+Claude process each before any of them was wanted.
+
+Sessions whose folder no longer exists are skipped, and so is anything
+already running — reopening one of those would put a second client on a
+transcript that already has one. Sessions a [wsx](#wsx) agent was running
+are never recorded at all: wsx puts its own agents back when it starts.
+
+**There is no daemon.** Nothing runs at shutdown to take a final snapshot, so
+the record is as fresh as the last `mn` — in practice, most of the way
+there. What it can see also varies by platform:
+
+| | what gets recorded |
+|---|---|
+| Linux | every running session, read from `/proc` |
+| macOS, BSD | what `mn` launched, plus anything waiting in tmux |
+
+There is no session id in a Claude process's environment, so a session is
+identified exactly only when its command line carries `--resume <uuid>` —
+which everything `mn` starts does. A bare `claude` started by hand is
+matched by working directory instead, and two of those in one folder look
+like one session.
+
+That depends on the command line surviving. The native `claude` keeps it.
+The npm package runs under Node, and a Node program that sets its process
+title overwrites its own command line with it: there the `--resume` is gone,
+and every session is matched by folder, with the same limit.
+
+The offer is only made when a reboot has actually happened, which is
+established from `/proc/sys/kernel/random/boot_id` on Linux, from
+`kern.bootsessionuuid` on macOS, and from `kern.boottime` elsewhere — a boot
+time that moved by less than a minute is a clock being stepped, not a reboot. On a platform where neither can be read, the offer
+is never made on its own and `mn --reopen` is the way in.
+
+## tmux
+
+`ctrl+t` resumes inside tmux. `W` — or `ctrl+shift+t` where the terminal can
+send it — opens a **new terminal window with tmux inside it**, which is the
+combination worth knowing: the window keeps it visible, and tmux makes
+closing the window, or logging out, leave the work running.
+
+Both ask what to call the tmux session. `mn-026bcdb5` says nothing in
+`tmux ls`; `eft-work` does. Anything tmux cannot address is flattened —
+`:` and `.` are target syntax — and an empty answer keeps the generated name.
+
+A chat already running in tmux is never started twice. It is found by the
+command its pane was started with rather than by the session name, so the
+guard keeps working once names are chosen by hand:
+
+```sh
+tmux list-panes -a -F '#{session_name}	#{pane_start_command}'
+```
+
+**On `ctrl+shift+t`:** a terminal can only send it as a distinct key if it
+speaks the kitty keyboard protocol, and inside tmux that additionally needs
+`set -s extended-keys on` in tmux.conf. Without both, it arrives as
+plain `ctrl+t` and resumes in tmux the ordinary way. `W` has no such
+requirement.
+
+## wsx
+
+[wsx](https://github.com/bakedbean/workspacex) runs each Claude session in a
+git worktree of its own, under `~/.local/state/wsx/worktrees/<repo>/<slug>`
+(`$XDG_STATE_HOME` instead of `~/.local/state` on Linux, when it is set). As
+folders those are long paths that differ only at the end, which is exactly
+where the folder column cuts them off. So they are read for what they are.
+
+**Named by workspace.** The folder column shows `wsx OS-DEV/shy-daffodil`:
+marked as wsx, so it cannot be taken for a folder of that name, then the repo
+and the workspace. The mark gets cells of its own when there is any wsx
+session to show, so it costs the name nothing. When the name does not fit
+the repo gives way first — `OS…/shy-daffodil`, then the bare slug — because
+every row from one project shares it. Grouping by folder and the preview rail
+use the same name.
+
+**One repo at a time.** No two workspaces share a folder, so nothing used to
+bring one project's sessions together. Each now carries an automatic tag for
+its repo: `T wsx/os-dev` shows that repo's workspaces, `/wsx/os-dev` finds
+them, and `T` offers the tag among its completions. It is never stored — it
+is read off the folder — and `t` refuses to add one by hand. It is
+`wsx/os-dev` rather than `wsx:OS-DEV` because a typed tag is lowercased
+and loses its colons, and this has to be one that can be typed.
+
+**Live ones go back to wsx.** wsx keeps a live workspace's agents running,
+and `enter` on one never went there: it either started a second `claude`
+beside the agent on the same conversation, or — when wsx had resumed the
+agent by id — refused it as already running. Now `enter` runs
+`wsx waybar jump` — `wsx menubar jump` on macOS — which selects the workspace
+in the open wsx, or opens one on it. On such a row the footer
+reads `↵ switch to wsx` rather than `↵ resume`, so the difference shows before the
+press. The browser stays up, as it does for a window, and says where it went. Whether the wsx window is also
+raised is up to wsx; today that only happens under Hyprland.
+
+What goes to wsx is a conversation one of its agents is running — a
+`claude` whose parent process is wsx itself — or, when no agent is running
+in the workspace, the newest conversation at the top of the worktree, which
+is what wsx carries on when it has no session recorded for an agent. `enter`
+on any other conversation from there says so and does nothing, because a
+jump would show a different one; resuming an older one here would also make
+it the newest, and so possibly what wsx picks up next. `ctrl+n`, `ctrl+t`
+and `W` open it anyway, as they do a session already running. A selection
+resumed with `enter` leaves out whatever wsx is running, and says which.
+
+**Archived ones resume in the repo.** Archiving a workspace deletes its
+worktree, but the repo it was a worktree of is still checked out. A worktree
+wsx no longer lists is dimmed rather than drawn in the red of a lost folder,
+the rail says `archived · resumes in ~/OS-DEV`, and every way of
+opening it lands in that checkout. If wsx no longer knows the repo by that
+name, it resumes in the current folder, as any gone folder does. A worktree
+archived with `--keep-worktree` is still there, and resumes in place.
+
+Only the last two need wsx on `PATH`. Names and tags come from the path
+alone, so they cover archived workspaces too, and transcripts synced from
+another machine — those are never called archived, since the wsx here never
+had them. What is live, and where each repo's checkout is, comes from
+`wsx workspace list` and `wsx repo list`: asked when the list loads and on
+every rescan, asked again just before a jump, and given half a second to
+answer. mnemosyne uses wsx's command line and never its database, and if wsx
+is missing, fails or is slow, every session behaves as it did before.
+
+A renamed workspace keeps its folder — `wsx workspace rename` never moves it
+— so a live one is named by what wsx lists and an archived one by the folder
+it was created in. `mnemosyne --json` includes the same facts as a `wsx`
+object on each session that has one.
+
+## Permissions
+
+A session resumes under the permission mode it was **started** in, read from
+the transcript, the same way the model is restored:
+
+| recorded mode | resumed with |
+|---|---|
+| `bypassPermissions` | `--dangerously-skip-permissions` |
+| `plan`, `acceptEdits`, `auto`, `manual`, `dontAsk` | `--permission-mode <mode>` |
+| `default` | nothing — it started with prompts on, so prompts stay on |
+| *nothing recorded* | `--dangerously-skip-permissions` |
+| *anything else* | nothing — prompts on |
+
+`default` is deliberately absent from the `--permission-mode` column: it is not
+one of that flag's accepted values, and it already means "behave normally".
+*Nothing recorded* covers older transcripts written before the field existed.
+A mode the wrapper does not know — one a newer Claude Code added — resumes
+with prompts on, never as a bypass.
+
+Overrides, both of which win over the recorded mode:
+
+```sh
+mn --ask     # resume with permission prompts on, whatever it was started in
+mn --dangerously-skip-permissions   # force bypass
+```
+
+Anything `mn` does not recognise is forwarded to `claude` untouched, so
+`mn --verbose` works. Every flag mnemosyne has stays with mnemosyne, along with
+`--ask`, which is the wrapper's own. The ones that answer and exit
+(`--stats`, `--search`, `--check-update` and the rest) behave exactly as they
+do when `mnemosyne` runs directly, exit status included.
+
+## Non-interactive use
+
+Handy from scripts, and from inside a Claude session that wants to find its own
+past work.
+
+```sh
+mnemosyne --list                      # TSV of every session; a tab or newline in a field is \t, \n
+mnemosyne --json                      # same, as JSON
+mnemosyne --search "connection reset" # which sessions discussed this
+mnemosyne --search Cargo.toml --search-mode file   # which sessions edited it
+mnemosyne --search WebSearch --search-mode tool    # which sessions used it
+mnemosyne --stats                     # corpus summary
+mnemosyne --refresh                   # rebuild the index and exit
+mnemosyne --restore 5                 # reopen the 5 most recent, each in a window
+mnemosyne --reopen                    # put back what was open before the reboot
+```
+
+`--search-mode file` means *edited through a file tool* — it matches the
+path recorded by Read, Write and Edit. A file changed by a shell command is
+not in that list, because no path was recorded; use `everything` to catch
+those too.
+
+Bad arguments are refused rather than absorbed: an unknown option, a
+`--search-mode` that is not one of the four, or a `--restore` count that is
+not a positive number all exit 2 and say what was wrong. Running the browser
+with no terminal says so, instead of reporting `No such device or address`.
+
+Windows it opens are started with `setsid`, in a session of their own.
+`disown` is not enough: it only removes the job from the shell's table, so
+the child keeps the shell's process group and session, and closing the
+terminal `mn` ran in sent SIGHUP to every window it had just opened.
+
+A window opens in the first of these that is installed: `$MN_TERMINAL`,
+then alacritty, konsole, kitty, wezterm, foot and ghostty, then the
+terminals desktops ship — Ptyxis, GNOME Terminal and Console, xfce4-terminal,
+mate-terminal, QTerminal, Tilix, Terminator, LXTerminal, urxvt and COSMIC's — then
+`xdg-terminal-exec`, `x-terminal-emulator`, and xterm last. Set
+`MN_TERMINAL` to pick one; any terminal that takes `-e` works there.
+
+`--restore` skips anything already running or already in a tmux session, and
+anything whose directory has since been deleted. `--reopen` does the same,
+and works even after the offer has been dismissed — so it is the one to put
+in a login script to skip the question.
+
+## Help
+
+![the help screen](docs/help.png)
+
+`?` opens a help screen with two pages. The first explains how to use the
+thing — how to find a session, how to open one, and what every marker in the
+list means, including the depth gutter and the `⌁` subagent count. The second
+is the full key reference. `tab` moves between them, the arrows scroll, `esc`
+goes back.
+
+Arrow keys, `enter`, `esc` and `tab` are the documented path and are always on
+screen. Vim motions (`j k g G h l`) work as silent aliases,
+and are never required.
+
+## Files it touches
+
+| path | what |
+|---|---|
+| `~/.claude/projects/**/*.jsonl` | read only, never modified |
+| `~/.claude/mnemosyne/index.db` | disposable cache; delete it any time |
+| `~/.claude/mnemosyne/meta.json` | favourites, tags and notes |
+| `~/.claude/mnemosyne/workspace.json` | which sessions were open, for reopening after a reboot |
+| `~/.claude/mnemosyne/wsx.json` | what wsx last said, to draw the first frame with while it is asked again |
+
+Notes and tags out of `meta.json` are cleaned of control characters before
+anything is drawn. That file is edited by hand and synced between machines,
+and everything in it reaches a terminal — an escape sequence in a note is a
+file deciding what the screen does.
+
+Marks outlive the transcripts they are on: retention deletes a session, the
+favourite stays, and it comes back if the session ever does. Counts are
+taken against the sessions that exist, so the header and `--stats` agree
+with the list rather than with a file that has outlived it; `--stats` says
+how many marks no longer reach anything.
+
+Only `meta.json` cannot be regenerated, so it is written via a temp file and
+rename and kept deliberately small and readable. A save writes only the
+sessions that run changed, over the file as it is at that moment and under
+`meta.json.lock`, so two browsers open at once keep each other's marks. One
+that is not JSON at all is moved aside to `meta.json.unreadable-<time>` rather
+than read as empty and saved over; a value of the wrong type in one that is
+costs only that value, and the file as found is copied, once, to
+`meta.json.as-found-<time>` first. `workspace.json` is written the same way;
+losing it costs one reopen offer and nothing else.
+
+## Retention warning
+
+Claude Code deletes local transcripts after `cleanupPeriodDays`, which
+**defaults to 30 days** by last activity and runs at startup. For a
+long history to browse, raise it in `~/.claude/settings.json`:
+
+```json
+{ "cleanupPeriodDays": 3650 }
+```
+
+There is no literal "never". Already-deleted transcripts are unrecoverable.
+
+## Tokens
+
+Transcripts record their own token usage, so `mn` reads it. A response is
+written as a line per content block, and every one of those lines repeats
+the whole response's usage, so each response is counted once, by its id --
+counted per line, the totals came out nearly twice what was used. The header
+carries the machine-wide total, there is a **TOKENS** column at wide
+terminals that `s` will sort by, and each session's own count sits in the
+rail:
+
+```
+                                   331 sessions · 90.72b tokens · ●2 live · recency
+```
+
+The header total is deliberately **not** filtered — it is a property of the
+corpus rather than of the current view, and a figure that moved
+while typing would be hard to read. Narrowing to one tag changes the
+session count beside it, not the total.
+
+As the terminal narrows the header drops whole facts rather than cutting one
+in half, worst-first: the sort label goes, then the token total, then the live
+count. Anything explaining *why* the list looks the way it does — an active
+filter, a tag, a selection — outlives them, since without it the view is
+inexplicable.
+
+The same numbers, broken down:
+
+```
+$ mnemosyne --stats
+tokens, every session on this machine
+  input            19.8m
+  output          334.7m
+  cache read      89.03b
+  cache write      1.30b
+  total           90.68b
+```
+
+Counts only, and only local transcripts. Turning usage into money, and doing
+it across more than one machine, is what `ccusage` is for.
+
+## Configuration
+
+Entirely optional — with no file the defaults are what the tool has always
+used. `mnemosyne --write-config` drops a commented one at
+`~/.claude/mnemosyne/config.toml`:
+
+```toml
+# The gold ramp, tarnished to fresh. Every gradient samples it.
+ramp = ["#2b2117", "#5f4524", "#9a7438", "#d4a94f", "#efcf7a", "#fbefc4"]
+favorite = "#f5c542"
+tag = "#8aa2e6"
+
+[splash]
+enabled = true
+warm = false            # true plays it on every start, not only a cold one
+floor_warm_ms = 420     # how long it lingers then
+
+[start]
+mouse = true
+preview = true
+```
+
+Command-line flags always beat the file. A malformed config is reported once
+and then ignored — losing custom colours is not a reason to refuse to start.
+
+## Staying current
+
+It updates itself. Every interactive start asks GitHub for the latest release
+on a background thread and installs it if there is a newer one. Two things it deliberately does not do: block the interface
+waiting for the network, and swap the binary out from under the running
+process. The new one is renamed into place — atomic, and harmless to the
+running image — and takes effect at the next start. When that happens the header and the
+status line both say `v0.3.1 installed — restart to update`; if a newer
+release exists but could not be installed, they say so instead rather than
+staying quiet.
+
+```sh
+mn --check-update     # is there a newer one?
+mn --update           # install it now
+mn --no-update        # skip the check this run
+```
+
+To turn it off for good, in `~/.claude/mnemosyne/config.toml`:
+
+```toml
+[update]
+auto = false
+check_every_hours = 0   # 0 is every start; set hours to check less often
+```
+
+`MNEMOSYNE_NO_UPDATE=1` does the same for one run. Downloads are checksum
+verified, and a mismatch refuses to install rather than warning and carrying
+on.
 
 ## Where it is tested
 
-Each of these was installed fresh, with the one-liner above, and used the way
-you would use it. Everything below passed.
+Each of these was installed fresh, with the one-liner above, and used the normal
+way. Everything below passed.
 
 **Distributions.** Install; `mn` in a new terminal and after an SSH login;
 the index; the browser drawing and quitting; and both selftests
@@ -245,128 +699,32 @@ space and an apostrophe in its name: Ptyxis, GNOME Terminal, GNOME Console,
 xfce4-terminal, MATE Terminal, QTerminal, Tilix, Terminator, LXTerminal,
 urxvt, `xdg-terminal-exec` and xterm.
 
-## Staying current
+## Failure modes
 
-It updates itself. Every interactive start asks GitHub for the latest release
-on a background thread and installs it if there is a newer one. Two things it deliberately does not do: block the interface
-waiting for the network, and swap the binary out from under the process you
-are using. The new one is renamed into place — atomic, and harmless to the
-running image — and takes effect next time you start. When that happens the header and the
-status line both say `v0.3.1 installed — restart to update`; if a newer
-release exists but could not be installed, they say so instead rather than
-staying quiet.
+The index is derived data, so it is treated that way. A corrupt database is
+deleted and rebuilt rather than reported; if the location cannot be written to
+at all — read-only home, full disk — it falls back to an in-memory index,
+which is slower but works. Neither case stops the tool starting, and both used
+to.
 
-```sh
-mn --check-update     # is there a newer one?
-mn --update           # install it now
-mn --no-update        # skip the check this run
-```
+Favourites, tags and notes are the only thing here that cannot be
+rebuilt, so `meta.json` is written atomically and keeps three generations
+behind it (`meta.json.1` … `.3`). The rotation skips identical saves, so
+toggling one favourite repeatedly cannot push real history out of the window.
 
-To turn it off for good, in `~/.claude/mnemosyne/config.toml`:
+Live-session detection reads `/proc`, so it only works on Linux. Elsewhere it
+says so rather than reporting that nothing is running, which looks identical
+to a broken feature.
 
-```toml
-[update]
-auto = false
-check_every_hours = 0   # 0 is every start; set hours to check less often
-```
+## Wide characters
 
-`MNEMOSYNE_NO_UPDATE=1` does the same for one run. Downloads are checksum
-verified, and a mismatch refuses to install rather than warning and carrying
-on.
-
-## Searching
-
-![searching inside the conversations](docs/search.png)
-
-`/` filters the list. Every word you type has to be found in one of a
-session's title, folder, branch, tags, note, last prompt or id, and the best
-match comes first. Titles, folders, branches and tags match loosely, so
-`mnbh` finds mn-bug-hunt, while the prose has to say the word. The fzf marks
-work too: `'exact`, `^start`, `end$` and `!not`.
-
-`F` searches *inside* the conversations.
-
-Several words find the sessions that have every one of them, anywhere in
-the conversation, and the index finds a word in its other forms —
-`installation` finds "install". Put words in quotes to find them together,
-as a phrase. What the index cannot take, and everything mode, is looked
-for as written.
-
-The best answer comes first, and `v` on it opens the conversation at the
-match rather than at its end; `n` and `N` step to the next match and back.
-What was searched for is drawn out in lapis wherever it shows — in the
-excerpt beside the list, the viewer, and a title that says it — and so are
-the letters `/` matched.
-
-Content search runs against a full-text index, so it answers in
-**milliseconds** rather than re-reading the corpus:
-
-| query over 1,084 transcripts | indexed | exhaustive scan |
-|---|---|---|
-| `checkpatch` | 0.002 s | 0.195 s |
-| `page fault` | 0.006 s | 0.69 s |
-| `the` | 0.03 s | 4.5 s |
-
-The index is small because a transcript is mostly not prose. Measured over a
-random sample here, **2.2%** of 2.5 GB is anything a person said — the rest is
-tool output, base64 and JSON. So the index holds what was said, thought, and
-run (text blocks, thinking blocks, and shell commands) and comes to about a
-tenth of the corpus.
-
-That is a deliberate trade: it does not cover tool *output*, which is the
-other 98%. `m` cycles the search between **content** (indexed), **file
-touched**, **tool used**, and **everything** — the last reads every byte and
-is the slow, complete one. A content search that finds nothing falls back to
-the exhaustive scan automatically rather than claiming there is nothing
-there.
-
-Two exclusions make the results worth trusting. Memory files and
-`<system-reminder>` blocks are injected into every session, so indexing them
-would make every session match any word in yours; they are stripped. And
-base64 image payloads spell short words by chance, so the exhaustive scan
-rejects matches inside them.
-
-## Opening several at once
-
-`enter` hands this terminal over, so the browser has to close for it. A
-window of its own does not: `ctrl+n`, `W` and `ctrl+shift+t` open the
-session elsewhere and **leave the picker where it is**, so you can open a
-second and a third without starting over.
-
-That works because the plan is streamed. `mnemosyne` prints each choice as
-you make it and keeps running; the shell reads the lines as they arrive
-rather than waiting for the process to exit, and only `here` and `tmux`
-arrive on the way out. Two details this depends on:
-
-- The shell's progress lines are held back until the browser has finished
-  with the screen. Printing them immediately drew over the interface, which
-  looked like the tool had half-crashed.
-- Inside `while read`, the loop's stdin *is* the pipe, so any command in the
-  body that reads stdin eats the next plan line — `tmux` does exactly that,
-  and the second window never opened. bash reads on fd 3; both shells give
-  the loop body `/dev/null` for input, which also stops it taking keystrokes
-  from the browser that is still running.
-
-## Starting up
-
-The list goes up from the cache, and any rescan runs behind it. That is the
-whole rule, and it is what keeps a start under a second whatever the index
-is doing.
-
-An update that changes what the scanner derives used to be the exception: the
-cached rows were thrown away, so there was nothing to draw and the animation
-sat there for twelve seconds re-reading 2.5GB — on this corpus, two
-transcripts alone are 403MB and 367MB. Rows written by an older scanner are
-kept and shown now. They are never *reused* to skip reading a file, and the
-new version is only recorded once a full rescan has actually happened, so
-the new logic cannot be skipped; the rows are just something honest to look
-at while it runs. The header says `indexing…` until it lands.
-
-The one case that still waits is a genuinely empty cache — a first run, or
-after deleting `index.db` — because there is nothing to show instead. There
-the animation reports progress, does not offer to skip (it would drop you on
-a screen that cannot change yet), and says the wait happens once. `ctrl+c`
-leaves at any point.
+Columns are measured in terminal cells, not characters. CJK and emoji occupy
+two cells each, so a title of eight characters can be sixteen columns wide;
+measuring it as eight padded the row too narrow, slid every column after it
+to the left, and pushed the last one off the edge — where clipping hid the
+evidence. Titles are also stripped of control characters, which are counted
+when a column is measured, draw nothing, and would otherwise hand an `ESC`
+in a transcript straight to the terminal.
 
 ## The opening animation
 
@@ -417,226 +775,6 @@ steps backwards when the source changes under it.
 
 Turn it off with `--no-splash` or `MNEMOSYNE_NO_SPLASH=1`. `?` shows the same
 mark, at rest, over the key reference when there is room for it.
-
-## After a reboot
-
-A reboot takes every running session with it, and a list of two hundred
-transcripts cannot tell you which three you actually had open. So `mn` writes
-that down: every time it runs, and every time it launches something, the set
-of open sessions is recorded in `workspace.json`.
-
-After a reboot the line under the title says so:
-
-![the offer to reopen what was running before a reboot](docs/reopen.png)
-
-The marker is hollow rather than solid on purpose: `●` means *running now*
-everywhere else in the interface, and these are the sessions that are not.
-
-`r` opens each one in its own terminal window, running under tmux. Both
-halves matter: the window is so you can see it, and tmux is so that closing
-the window — or the whole desktop session — leaves the work running instead
-of killing it. `x` puts the offer away; `mn --reopen` still acts on it
-afterwards, which is what makes dismissing it safe. Either way you are asked,
-because restoring on login without asking means a pile of windows and a
-Claude process each before you have said you want any of them.
-
-Sessions whose folder no longer exists are skipped, and so is anything
-already running — reopening one of those would put a second client on a
-transcript that already has one. Sessions a [wsx](#wsx) agent was running
-are never recorded at all: wsx puts its own agents back when it starts.
-
-**There is no daemon.** Nothing runs at shutdown to take a final snapshot, so
-the record is as fresh as your last `mn` — in practice, most of the way
-there. What it can see also varies by platform:
-
-| | what gets recorded |
-|---|---|
-| Linux | every running session, read from `/proc` |
-| macOS, BSD | what `mn` launched, plus anything waiting in tmux |
-
-There is no session id in a Claude process's environment, so a session is
-identified exactly only when its command line carries `--resume <uuid>` —
-which everything `mn` starts does. A bare `claude` you started by hand is
-matched by working directory instead, and two of those in one folder look
-like one session.
-
-That depends on the command line surviving. The native `claude` keeps it.
-The npm package runs under Node, and a Node program that sets its process
-title overwrites its own command line with it: there the `--resume` is gone,
-and every session is matched by folder, with the same limit.
-
-The offer is only made when a reboot has actually happened, which is
-established from `/proc/sys/kernel/random/boot_id` on Linux, from
-`kern.bootsessionuuid` on macOS, and from `kern.boottime` elsewhere — a boot
-time that moved by less than a minute is a clock being stepped, not a reboot. On a platform where neither can be read, the offer
-is never made on its own and `mn --reopen` is the way in.
-
-## tmux
-
-`ctrl+t` resumes inside tmux. `W` — or `ctrl+shift+t` where your terminal can
-send it — opens a **new terminal window with tmux inside it**, which is the
-combination worth knowing: the window is so you can see it, and tmux is so
-that closing the window, or logging out, leaves the work running.
-
-Both ask what to call the tmux session. `mn-026bcdb5` tells you nothing in
-`tmux ls`; `eft-work` does. Anything tmux cannot address is flattened —
-`:` and `.` are target syntax — and an empty answer keeps the generated name.
-
-A chat already running in tmux is never started twice. It is found by the
-command its pane was started with rather than by the session name, so the
-guard keeps working once names are yours to choose:
-
-```sh
-tmux list-panes -a -F '#{session_name}	#{pane_start_command}'
-```
-
-**On `ctrl+shift+t`:** a terminal can only send it as a distinct key if it
-speaks the kitty keyboard protocol, and inside tmux that additionally needs
-`set -s extended-keys on` in your tmux.conf. Without both, it arrives as
-plain `ctrl+t` and resumes in tmux the ordinary way. `W` has no such
-requirement.
-
-## wsx
-
-[wsx](https://github.com/bakedbean/workspacex) runs each Claude session in a
-git worktree of its own, under `~/.local/state/wsx/worktrees/<repo>/<slug>`
-(`$XDG_STATE_HOME` instead of `~/.local/state` on Linux, when it is set). As
-folders those are long paths that differ only at the end, which is exactly
-where the folder column cuts them off. So they are read for what they are.
-
-**Named by workspace.** The folder column shows `wsx OS-DEV/shy-daffodil`:
-marked as wsx, so it cannot be taken for a folder of that name, then the repo
-and the workspace. The mark gets cells of its own when there is any wsx
-session to show, so it costs the name nothing. When the name does not fit
-the repo gives way first — `OS…/shy-daffodil`, then the bare slug — because
-every row from one project shares it. Grouping by folder and the preview rail
-use the same name.
-
-**One repo at a time.** No two workspaces share a folder, so nothing used to
-bring one project's sessions together. Each now carries an automatic tag for
-its repo: `T wsx/os-dev` shows that repo's workspaces, `/wsx/os-dev` finds
-them, and `T` offers the tag among its completions. It is never stored — it
-is read off the folder — and `t` refuses to add one by hand. It is
-`wsx/os-dev` rather than `wsx:OS-DEV` because a tag you type is lowercased
-and loses its colons, and this has to be one you can type.
-
-**Live ones go back to wsx.** wsx keeps a live workspace's agents running,
-and `enter` on one never took you there: it either started a second `claude`
-beside the agent on the same conversation, or — when wsx had resumed the
-agent by id — refused it as already running. Now `enter` runs
-`wsx waybar jump` — `wsx menubar jump` on macOS — which selects the workspace
-in the wsx you have open, or opens one on it. On such a row the footer
-reads `↵ switch to wsx` rather than `↵ resume`, so you know before you press
-it. The browser stays up, as it does for a window, and says where it went. Whether the wsx window is also
-raised is up to wsx; today that only happens under Hyprland.
-
-What goes to wsx is a conversation one of its agents is running — a
-`claude` whose parent process is wsx itself — or, when no agent is running
-in the workspace, the newest conversation at the top of the worktree, which
-is what wsx carries on when it has no session recorded for an agent. `enter`
-on any other conversation from there says so and does nothing, because a
-jump would show a different one; resuming an older one here would also make
-it the newest, and so possibly what wsx picks up next. `ctrl+n`, `ctrl+t`
-and `W` open it anyway, as they do a session already running. A selection
-resumed with `enter` leaves out whatever wsx is running, and says which.
-
-**Archived ones resume in the repo.** Archiving a workspace deletes its
-worktree, but the repo it was a worktree of is still checked out. A worktree
-wsx no longer lists is dimmed rather than drawn in the red of a lost folder,
-the rail says `archived · resumes in ~/OS-DEV`, and every way of
-opening it lands in that checkout. If wsx no longer knows the repo by that
-name, it resumes wherever you are, as any gone folder does. A worktree
-archived with `--keep-worktree` is still there, and resumes in place.
-
-Only the last two need wsx on your `PATH`. Names and tags come from the path
-alone, so they cover archived workspaces too, and transcripts synced from
-another machine — those are never called archived, since the wsx here never
-had them. What is live, and where each repo's checkout is, comes from
-`wsx workspace list` and `wsx repo list`: asked when the list loads and on
-every rescan, asked again just before a jump, and given half a second to
-answer. mnemosyne uses wsx's command line and never its database, and if wsx
-is missing, fails or is slow, every session behaves as it did before.
-
-A renamed workspace keeps its folder — `wsx workspace rename` never moves it
-— so a live one is named by what wsx lists and an archived one by the folder
-it was created in. `mnemosyne --json` includes the same facts as a `wsx`
-object on each session that has one.
-
-## Permissions
-
-A session resumes under the permission mode it was **started** in, read from
-the transcript, the same way the model is restored:
-
-| recorded mode | resumed with |
-|---|---|
-| `bypassPermissions` | `--dangerously-skip-permissions` |
-| `plan`, `acceptEdits`, `auto`, `manual`, `dontAsk` | `--permission-mode <mode>` |
-| `default` | nothing — it started with prompts on, so prompts stay on |
-| *nothing recorded* | `--dangerously-skip-permissions` |
-| *anything else* | nothing — prompts on |
-
-`default` is deliberately absent from the `--permission-mode` column: it is not
-one of that flag's accepted values, and it already means "behave normally".
-*Nothing recorded* covers older transcripts written before the field existed.
-A mode the wrapper does not know — one a newer Claude Code added — resumes
-with prompts on, never as a bypass.
-
-Overrides, both of which win over the recorded mode:
-
-```sh
-mn --ask     # resume with permission prompts on, whatever it was started in
-mn --dangerously-skip-permissions   # force bypass
-```
-
-Anything `mn` does not recognise is forwarded to `claude` untouched, so
-`mn --verbose` works. Every flag mnemosyne has stays with mnemosyne, along with
-`--ask`, which is the wrapper's own. The ones that answer and exit
-(`--stats`, `--search`, `--check-update` and the rest) behave exactly as they
-do when you run `mnemosyne` directly, exit status included.
-
-## Non-interactive use
-
-Handy from scripts, and from inside a Claude session that wants to find its own
-past work.
-
-```sh
-mnemosyne --list                      # TSV of every session; a tab or newline in a field is \t, \n
-mnemosyne --json                      # same, as JSON
-mnemosyne --search "connection reset" # which sessions discussed this
-mnemosyne --search Cargo.toml --search-mode file   # which sessions edited it
-mnemosyne --search WebSearch --search-mode tool    # which sessions used it
-mnemosyne --stats                     # corpus summary
-mnemosyne --refresh                   # rebuild the index and exit
-mnemosyne --restore 5                 # reopen the 5 most recent, each in a window
-mnemosyne --reopen                    # put back what was open before the reboot
-```
-
-`--search-mode file` means *edited through a file tool* — it matches the
-path recorded by Read, Write and Edit. A file changed by a shell command is
-not in that list, because no path was recorded; use `everything` to catch
-those too.
-
-Bad arguments are refused rather than absorbed: an unknown option, a
-`--search-mode` that is not one of the four, or a `--restore` count that is
-not a positive number all exit 2 and say what was wrong. Running the browser
-with no terminal says so, instead of reporting `No such device or address`.
-
-Windows opened for you are started with `setsid`, in a session of their own.
-`disown` is not enough: it only removes the job from the shell's table, so
-the child keeps the shell's process group and session, and closing the
-terminal you ran `mn` in sent SIGHUP to every window it had just opened.
-
-A window opens in the first of these that is installed: `$MN_TERMINAL`,
-then alacritty, konsole, kitty, wezterm, foot and ghostty, then the
-terminals desktops ship — Ptyxis, GNOME Terminal and Console, xfce4-terminal,
-mate-terminal, QTerminal, Tilix, Terminator, LXTerminal, urxvt and COSMIC's — then
-`xdg-terminal-exec`, `x-terminal-emulator`, and xterm last. Set
-`MN_TERMINAL` to the one you want; any terminal that takes `-e` works there.
-
-`--restore` skips anything already running or already in a tmux session, and
-anything whose directory has since been deleted. `--reopen` does the same,
-and works even after the offer has been dismissed — so it is the one to put
-in a login script if you would rather not be asked.
 
 ## Why re-indexing is quick
 
@@ -698,8 +836,8 @@ Naive substring search over raw transcripts is nearly useless, for two reasons
 that are easy to miss:
 
 - **Injected context.** Memory files and `<system-reminder>` blocks are pasted
-  into every session's context. Search for any word that appears in yours and
-  you match *every session you have ever run*. Matches inside injected spans,
+  into every session's context. A search for any word that appears in them
+  matches *every session ever run*. Matches inside injected spans,
   and inside `attachment` records, are excluded.
 - **Base64.** Pasted images arrive as long unbroken base64, whose alphabet
   cheerfully spells short words by chance. Prose contains whitespace and blobs
@@ -709,17 +847,17 @@ Together these cut a representative query from 58 hits to 36 real ones.
 
 **What counts as prose.** A message is not always a list of content blocks;
 plenty are stored as `"content":"<the text>"`, and those are overwhelmingly
-what *you* typed rather than what Claude replied. Taking only block content
+what the *user* typed rather than what Claude replied. Taking only block content
 left 16% of the prose in a real corpus — 7MB across 341 of 344 transcripts —
 unfindable by the default search, and it was invisible because Claude's reply
-usually repeats your words, so the session still turned up. Both shapes are
+usually repeats the user's words, so the session still turned up. Both shapes are
 indexed. Tool *output* still is not: the string form is anchored on the
 message's role, so a `tool_result` payload stays out.
 
-**A match in a subagent counts for its parent.** You cannot resume a
-subagent; the session that spawned it is the thing to open. The browser
+**A match in a subagent counts for its parent.** A subagent cannot be
+resumed; the session that spawned it is the thing to open. The browser
 revealed the parent when the answer was inside a child, and `--search` did
-not — so the same query gave two answers depending on where you asked it.
+not — so the same query gave two answers depending on where it was asked.
 Both use one rule now. `--subagents` still controls whether the children
 are *listed*; it no longer decides whether they are searched.
 
@@ -741,8 +879,8 @@ to 17, `permission mode` from 6 to 13.
 **Several words mean all of them, in any order.** They were one phrase, so
 they had to sit side by side in the order typed. Given two of the rarest
 words of a session's own title, the search found that session 28% of the
-time; two words of what you first asked in it, 25%. Each word is now looked
-for on its own, anywhere in the session, and a phrase is what you put in
+time; two words of its first prompt, 25%. Each word is now looked
+for on its own, anywhere in the session, and a phrase is what goes in
 quotes: `"page fault"`. A word also brings its other forms. A title says
 "installation" where the session said "install", and "optimization" where
 it said "optimize", so each word is asked for together with its root —
@@ -751,8 +889,8 @@ shorter than four letters. The two questions now find their session 83% and
 100% of the time; `tools/search-eval.py` asks them of any binary.
 
 **The best answer comes first.** A search's answers were listed in the
-chosen sort, which is newest first, so the session that was *about* what
-you asked sat wherever its date put it, under every one that merely
+chosen sort, which is newest first, so the session that was *about* the
+query sat wherever its date put it, under every one that merely
 mentioned it. They are ranked now, by FTS5's bm25 — how often the words
 are said, how rare they are across the corpus, how long the session is —
 with a session counting as well as the best of its subagents, and the
@@ -764,7 +902,7 @@ lift made every measure worse, so age only breaks ties. The exhaustive
 scan stops at the first match and cannot rank, so what it finds stays in
 the list's own order.
 
-**A session called what you asked for counts for more.** The index holds
+**A session called what was asked for counts for more.** The index holds
 what was said, not what a session is called, so the session titled
 "Hyprland installation" came sixth for `hyprland installation` — under long
 ones that said "installation" forty times and "hyprland" once. A hit's
@@ -775,7 +913,7 @@ session, the search now puts that session first 63% of the time, up from
 too, so it no longer says much.)
 
 **Some of the words is better than nothing.** With every word required, one
-word the session never used — what you remember it as, rather than what it
+word the session never used — what it is remembered as, rather than what it
 said — leaves nothing at all. When neither the index nor the scan finds a
 session with every word, the ones with some of them are listed instead, the
 most of them first, and the status line says that is what they are:
@@ -795,7 +933,7 @@ part it reads — the last 8 MB, earlier on, or in a subagent — it says so.
 **What matched is drawn out.** Neither search showed why a row was there:
 `/` kept a title without marking the letters it matched, and the excerpt
 beside the list did not mark the words. Both are drawn now in lapis, the
-colour of your own ink, since they are the words you typed. Gold would have
+colour of the user's own ink, since they are typed words. Gold would have
 read as a fresh session's age, which is drawn in it.
 
 **What the index cannot tokenise is looked for as written.** The index
@@ -828,145 +966,6 @@ the note are prose and have to say the word, and an id matches from its
 start. `/nvenc` now keeps none and `/ci` four, and a match in the title ranks
 above one in the last prompt.
 
-## Help
-
-![the help screen](docs/help.png)
-
-`?` opens a help screen with two pages. The first explains how to use the
-thing — how to find a session, how to open one, and what every marker in the
-list means, including the depth gutter and the `⌁` subagent count. The second
-is the full key reference. `tab` moves between them, the arrows scroll, `esc`
-goes back.
-
-Arrow keys, `enter`, `esc` and `tab` are the documented path and are always on
-screen. Vim motions (`j k g G h l`) work as silent aliases if you want them,
-and are never required.
-
-## Files it touches
-
-| path | what |
-|---|---|
-| `~/.claude/projects/**/*.jsonl` | read only, never modified |
-| `~/.claude/mnemosyne/index.db` | disposable cache; delete it any time |
-| `~/.claude/mnemosyne/meta.json` | your favourites, tags and notes |
-| `~/.claude/mnemosyne/workspace.json` | which sessions were open, for reopening after a reboot |
-| `~/.claude/mnemosyne/wsx.json` | what wsx last said, to draw the first frame with while it is asked again |
-
-Notes and tags out of `meta.json` are cleaned of control characters before
-anything is drawn. That file is edited by hand and synced between machines,
-and everything in it reaches a terminal — an escape sequence in a note is a
-file deciding what your screen does.
-
-Marks outlive the transcripts they are on: retention deletes a session, the
-favourite stays, and it comes back if the session ever does. Counts are
-taken against the sessions that exist, so the header and `--stats` agree
-with the list rather than with a file that has outlived it; `--stats` says
-how many marks no longer reach anything.
-
-Only `meta.json` cannot be regenerated, so it is written via a temp file and
-rename and kept deliberately small and readable. A save writes only the
-sessions that run changed, over the file as it is at that moment and under
-`meta.json.lock`, so two browsers open at once keep each other's marks. One
-that is not JSON at all is moved aside to `meta.json.unreadable-<time>` rather
-than read as empty and saved over; a value of the wrong type in one that is
-costs only that value, and the file as found is copied, once, to
-`meta.json.as-found-<time>` first. `workspace.json` is written the same way;
-losing it costs you one reopen offer and nothing else.
-
-## Retention warning
-
-Claude Code deletes local transcripts after `cleanupPeriodDays`, which
-**defaults to 30 days** by last activity and runs at startup. If you want a
-long history to browse, raise it in `~/.claude/settings.json`:
-
-```json
-{ "cleanupPeriodDays": 3650 }
-```
-
-There is no literal "never". Already-deleted transcripts are unrecoverable.
-
-## Tokens
-
-Transcripts record their own token usage, so `mn` reads it. A response is
-written as a line per content block, and every one of those lines repeats
-the whole response's usage, so each response is counted once, by its id --
-counted per line, the totals came out nearly twice what was used. The header
-carries the machine-wide total, there is a **TOKENS** column at wide
-terminals that `s` will sort by, and each session's own count sits in the
-rail:
-
-```
-                                   331 sessions · 90.72b tokens · ●2 live · recency
-```
-
-The header total is deliberately **not** filtered — it is a property of the
-corpus rather than of whatever you are looking at, and a figure that moved
-while you typed would be hard to read. Narrowing to one tag changes the
-session count beside it, not the total.
-
-As the terminal narrows the header drops whole facts rather than cutting one
-in half, worst-first: the sort label goes, then the token total, then the live
-count. Anything explaining *why* the list looks the way it does — an active
-filter, a tag, a selection — outlives them, since without it the view is
-inexplicable.
-
-The same numbers, broken down:
-
-```
-$ mnemosyne --stats
-tokens, every session on this machine
-  input            19.8m
-  output          334.7m
-  cache read      89.03b
-  cache write      1.30b
-  total           90.68b
-```
-
-Counts only, and only local transcripts. Turning usage into money, and doing
-it across more than one machine, is what `ccusage` is for.
-
-## Configuration
-
-Entirely optional — with no file the defaults are what the tool has always
-used. `mnemosyne --write-config` drops a commented one at
-`~/.claude/mnemosyne/config.toml`:
-
-```toml
-# The gold ramp, tarnished to fresh. Every gradient samples it.
-ramp = ["#2b2117", "#5f4524", "#9a7438", "#d4a94f", "#efcf7a", "#fbefc4"]
-favorite = "#f5c542"
-tag = "#8aa2e6"
-
-[splash]
-enabled = true
-warm = false            # true plays it on every start, not only a cold one
-floor_warm_ms = 420     # how long it lingers then
-
-[start]
-mouse = true
-preview = true
-```
-
-Command-line flags always beat the file. A malformed config is reported once
-and then ignored — losing your colours is not a reason to refuse to start.
-
-## Failure modes
-
-The index is derived data, so it is treated that way. A corrupt database is
-deleted and rebuilt rather than reported; if the location cannot be written to
-at all — read-only home, full disk — it falls back to an in-memory index,
-which is slower but works. Neither case stops the tool starting, and both used
-to.
-
-Your favourites, tags and notes are the only thing here that cannot be
-rebuilt, so `meta.json` is written atomically and keeps three generations
-behind it (`meta.json.1` … `.3`). The rotation skips identical saves, so
-toggling one favourite repeatedly cannot push real history out of the window.
-
-Live-session detection reads `/proc`, so it only works on Linux. Elsewhere it
-says so rather than reporting that nothing is running, which looks identical
-to a broken feature.
-
 ## legacy/
 
 `legacy/` holds the tools this replaced — the original `fzf` + Python picker,
@@ -979,6 +978,7 @@ worth keeping as a fallback if the binary is ever missing:
 ## Development
 
 ```sh
+tools/check.sh      # everything CI runs, in one go
 cargo test          # 509 tests, no network and no fixtures on disk
 cargo clippy --all-targets -- -D warnings
 tools/shell-selftest.sh           # the wrappers under bash, zsh and fish, 270 checks
@@ -1026,8 +1026,8 @@ Claude.
 it drew, so the TUI can be exercised in CI or from a script. It speaks
 synthetic mouse events too, and `CLICKFIND:<glyph>` locates a glyph and clicks
 it in the same pass — finding coordinates in one run and clicking in another
-races against a transcript corpus that is being appended to while you look at
-it.
+races against a transcript corpus that is being appended to while it is
+read.
 
 The tests pin the findings that were expensive to discover — that a line
 cannot be classified by its first `"type":"`, that injected context and base64

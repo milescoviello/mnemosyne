@@ -423,7 +423,7 @@ pub fn pad_fit(s: &str, w: usize) -> String {
     out
 }
 
-/// `/home/miles/OS-DEV` -> `~/OS-DEV`
+/// `/home/me/OS-DEV` -> `~/OS-DEV`
 pub fn short_cwd(cwd: &str) -> String {
     short_cwd_in(cwd, &std::env::var("HOME").unwrap_or_default())
 }
