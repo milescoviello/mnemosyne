@@ -1052,3 +1052,5 @@ a search query made of FTS5 syntax.
 ## License
 
 MIT.
+
+More projects: [milescoviello.com](https://milescoviello.com)
