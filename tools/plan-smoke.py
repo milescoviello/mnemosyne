@@ -3,29 +3,22 @@
 
     python3 tools/plan-smoke.py [path-to-binary]
 
-The whole design rests on one split: the interface is drawn on stderr and the
-chosen session is printed on stdout, so a shell function can capture the
-decision with a command substitution while the TUI still owns the terminal.
-Anything that writes to stdout by accident breaks that, and it breaks it
-invisibly -- the picker looks perfect and the resume fails with a nonsense
-error.
-
-That is not hypothetical. Asking the terminal whether it supports the kitty
-keyboard protocol does its probe on *stdout*, so the plan came out as
-`^[[?u^[[ctmux<tab>/home/...` and the shell tried to resume a session called
-`^[[?u^[[ctmux`. No Rust test could see it: it only happens against a real
-terminal.
-
-So this runs the real binary on a real pty with a corpus of invented
-sessions, drives it, and checks what lands on stdout.
+The interface is drawn on stderr and the chosen session printed on stdout, where a shell
+function captures it. Anything else on stdout breaks resuming, and only on a real terminal:
+the kitty keyboard protocol probe, for one, writes to stdout. So this drives the real binary
+on a real pty with invented sessions.
 """
 
 import os
 import pty
 import struct
+import json
 import select
+import shutil
+import signal as signals
 import subprocess
 import sys
+import tempfile
 import fcntl
 import termios
 import threading
@@ -38,15 +31,8 @@ ROOT = os.path.dirname(HERE)
 def run(binary, home, keys, rows=24, cols=130, timeout=40, extra_env=None, signal=None):
     """Drive the TUI, returning (stdout, what it drew, exit code).
 
-    Waiting a fixed second and hoping was enough on a laptop and was not on
-    a CI runner, where the first index build is slower: the keys arrived
-    before anything could read them, the plan came back empty, and there was
-    no clue as to why. So this waits for the interface to actually appear,
-    and keeps what it drew so a failure can say what happened.
-
-    The pty is drained by a thread throughout. Reading only between
-    keystrokes deadlocks as soon as the interface draws more than a pipe
-    buffer's worth: it blocks writing, so it never exits, so nothing reads.
+    The first index build is slow on a CI runner, so keys wait for the interface to appear. A
+    thread drains the pty throughout: read only between keys, a full pipe buffer deadlocks it.
     """
     main_fd, worker = pty.openpty()
     fcntl.ioctl(worker, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
@@ -79,9 +65,8 @@ def run(binary, home, keys, rows=24, cols=130, timeout=40, extra_env=None, signa
     reader = threading.Thread(target=drain, daemon=True)
     reader.start()
 
-    # Wait for a full frame. The wordmark is no use as the signal: every
-    # letter is its own colour span, so the bytes "mnemosyne" never appear
-    # together. The column headings and the footer are drawn whole.
+    # The wordmark never appears as one string: every letter is its own colour span.
+    # The headings and the footer are drawn whole.
     def drawn():
         raw = bytes(drew)
         return b"FOLDER" in raw or b"resume" in raw
@@ -114,6 +99,24 @@ def run(binary, home, keys, rows=24, cols=130, timeout=40, extra_env=None, signa
     return out.decode(errors="replace"), screen, code
 
 
+def check_running_in_tmux(binary, env, session, check):
+    """A chat whose claude only tmux knows about is not opened again.
+
+    LC_ALL=C because tmux 3.6 prints a tab as `_` to a client without a UTF-8 locale.
+    """
+    with tempfile.TemporaryDirectory() as sockets:
+        env = dict(env, TMUX_TMPDIR=sockets, LC_ALL="C")
+        env.pop("TMUX", None)
+        subprocess.run(["tmux", "new-session", "-d", "-s", "work",
+                        "sh", "-c", "exec sleep 60", "claude", "--resume", session], env=env, check=True)
+        try:
+            out = subprocess.run([binary, "--restore", "50"], env=env, capture_output=True, text=True).stdout
+        finally:
+            subprocess.run(["tmux", "kill-server"], env=env)
+    restored = [l.split("\t")[2] for l in out.splitlines() if l.startswith("wintmux\t")]
+    check("a chat running in tmux is not restored", bool(restored) and session not in restored, repr(restored))
+
+
 def main():
     binary = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "target/release/mnemosyne")
     if not os.path.exists(binary):
@@ -137,7 +140,6 @@ def main():
         check(f"it exited cleanly after {keys!r}", code == 0, f"exit {code}")
         return plan
 
-    # enter resumes the session under the cursor, here in this terminal
     plan = drive(["\r"])
     check("stdout carries no escape sequences", "\x1b" not in plan, repr(plan[:120]))
     check("one line for one session", len(plan.rstrip("\n").splitlines()) == 1, repr(plan))
@@ -151,7 +153,6 @@ def main():
           len(fields[2]) == 36 if len(fields) > 2 else False,
           fields[2] if len(fields) > 2 else "")
 
-    # ctrl+t asks what to call the tmux session; the answer is the last field
     plan = drive(["\x14", "eft work!", "\r"])
     check("naming a tmux session keeps stdout clean", "\x1b" not in plan, repr(plan[:120]))
     fields = plan.rstrip("\n").split("\t")
@@ -159,20 +160,14 @@ def main():
     check("the chosen name comes through, made safe for tmux",
           fields[-1] == "eft-work" if fields else False, repr(fields[-1:]))
 
-    # an empty answer means the generated name
     plan = drive(["\x14", "\r"])
     fields = plan.rstrip("\n").split("\t")
     check("an empty name is left empty for the shell to fill in",
           fields[-1] == "" if fields else False, repr(fields[-1:]))
 
-    # quitting says nothing at all
     plan = drive(["q"])
     check("quitting prints nothing", plan.strip() == "", repr(plan[:120]))
 
-    # a panic must hand the terminal back. Without it you are left in raw
-    # mode, on the alternate screen, with the keyboard in a protocol your
-    # shell does not speak -- and the message saying so painted on a screen
-    # you can no longer see.
     _, screen, code = run(binary, home, [], timeout=30,
                           extra_env={"MNEMOSYNE_PANIC_TEST": "1"})
     check("a panic exits, rather than hanging", code == 101, f"exit {code}")
@@ -180,32 +175,25 @@ def main():
                       ("pops the keyboard protocol", "\x1b[<1u"),
                       ("turns mouse reporting off", "\x1b[?1006l")):
         check(f"a panic {what}", seq in screen, "not found in the output")
-    # Once: popped again as the panic unwound, it came off the stack of the
-    # screen underneath, which is the shell's.
+    # Popped twice, the second comes off the shell's own keyboard-protocol stack.
     check("and pops it only once", screen.count("\x1b[<1u") == 1,
           f"{screen.count(chr(27) + '[<1u')} times")
     check("a panic still says what happened", "deliberate panic" in screen,
           repr(screen[-200:]))
 
-    # Killed, it still has to hand the terminal back: without a handler a
-    # SIGTERM left the shell with echo off and on the alternate screen.
-    import signal as sig
-    for s, name in ((sig.SIGTERM, "SIGTERM"), (sig.SIGHUP, "SIGHUP")):
+    for s, name in ((signals.SIGTERM, "SIGTERM"), (signals.SIGHUP, "SIGHUP")):
         _, screen, code = run(binary, home, [], timeout=30, signal=s)
         check(f"{name} exits with its signal's status", code == 128 + s, f"exit {code}")
         check(f"and {name} leaves the alternate screen", "\x1b[?1049l" in screen, "not found")
 
-    # A panic on a rayon worker reaches the main thread by resume_unwind,
-    # which never calls the hook: what a scanner panic during `R` does.
+    # resume_unwind, which carries a rayon worker's panic here, never calls the hook.
     _, screen, code = run(binary, home, [], timeout=30,
                           extra_env={"MNEMOSYNE_PANIC_TEST": "rayon"})
     check("a panic in a scan exits, rather than hanging", code == 101, f"exit {code}")
     check("and leaves the alternate screen", "\x1b[?1049l" in screen, "not found")
     check("and says what happened", "deliberate rayon panic" in screen, repr(screen[-200:]))
 
-    # ...but only a panic on the thread that owns the terminal. One behind
-    # the browser, in the rescan or the update check, used to put the
-    # terminal back while the browser carried on drawing.
+    # Only a panic on the thread that owns the terminal may put it back.
     _, screen, code = run(binary, home, ["", "q"], timeout=30,
                           extra_env={"MNEMOSYNE_PANIC_TEST": "background"})
     check("a panic behind the browser leaves it running", code == 0, f"exit {code}")
@@ -214,10 +202,6 @@ def main():
     check("and it is said once the browser has closed",
           leave != -1 and said > leave, f"left at {leave}, said at {said}")
 
-    # --restore is a reopen too, and says so in the record of what was open,
-    # as --reopen does. It did not: a second reboot before the next browser
-    # offered none of what it had put back.
-    import json
     env = dict(os.environ, HOME=home, MNEMOSYNE_NO_UPDATE="1")
     listed = subprocess.run([binary, "--list"], env=env, capture_output=True, text=True).stdout
     for line in listed.splitlines():
@@ -237,13 +221,14 @@ def main():
     check("and records them as open", bool(opened) and all(i in recorded for i in opened),
           f"opened {opened}, recorded {recorded}")
 
+    if shutil.which("tmux") and len(opened) == 2:
+        check_running_in_tmux(binary, env, opened[0], check)
+
     print()
     if failures:
         print(f"{len(failures)} failed")
         for f in failures:
             print(f"  {f}")
-        # what it actually drew, so a failure on a machine you cannot see
-        # says something more useful than "empty"
         tail = context["screen"][-1500:]
         print("\n--- last thing the interface drew ---")
         print(tail)

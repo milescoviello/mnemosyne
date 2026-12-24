@@ -10,8 +10,7 @@ env:
 
 jobs:
   test:
-    # ubuntu-24.04 until #6 (named tmux sessions under tmux 3.6) is fixed
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -26,21 +25,11 @@ jobs:
         run: cargo test
       - name: build release
         run: cargo build --release
-      # The wrappers are shell, so cargo test never sees them. This runs them
-      # under bash, zsh and fish, against stub binaries and a private tmux
-      # socket. zsh because the installer hands it mn.bash, and zsh is what
-      # a Mac opens by default.
       - name: shell wrappers
         run: |
           sudo apt-get install -y --no-install-recommends fish tmux zsh
           tools/shell-selftest.sh
-      # The installer, into empty home directories, for each shell it claims
-      # to set up -- checked by running `mn` in a new shell afterwards.
       - name: installer
         run: tools/install-selftest.sh
-      # Drives the real binary on a real pty. Guards the one contract no Rust
-      # test can see: the interface draws on stderr and prints the chosen
-      # session on stdout, so anything that writes to stdout by accident
-      # breaks resuming without breaking a single test.
       - name: the plan on stdout stays machine-readable
         run: python3 tools/plan-smoke.py

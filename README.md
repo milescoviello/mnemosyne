@@ -341,7 +341,7 @@ command its pane was started with rather than by the session name, so the
 guard keeps working once names are chosen by hand:
 
 ```sh
-tmux list-panes -a -F '#{session_name}	#{pane_start_command}'
+tmux -u list-panes -a -F '#{session_name}	#{pane_start_command}'
 ```
 
 **On `ctrl+shift+t`:** a terminal can only send it as a distinct key if it
