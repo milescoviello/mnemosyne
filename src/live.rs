@@ -1,17 +1,6 @@
-//! Which sessions are running right now.
-//!
-//! There is no session id in a Claude process's environment, so there is no
-//! general pid -> session map. Two signals, in descending order of trust:
-//!
-//!   exact  -- the process has `--resume <uuid>` / `-r <uuid>` on its command
-//!             line, which names the session outright.
-//!   guess  -- the process's cwd matches a session's cwd and that session is
-//!             the most recently touched one there. Plain `claude` with no
-//!             `--resume` can't do better than this.
-//!
-//! Also recovers the `--model` a live process was started with, so resuming a
-//! session doesn't silently drop it back to the default model, and notes which
-//! processes wsx started, since those are wsx's to bring back rather than ours.
+//! A Claude process has no session id in its environment. `--resume <uuid>` on its
+//! command line names the session; without it, the most recent session in the
+//! process's folder is a guess.
 
 use std::collections::HashMap;
 
@@ -21,7 +10,6 @@ pub struct Proc {
     pub cwd: String,
     pub resume_id: Option<String>,
     pub model: Option<String>,
-    /// wsx started it: an agent in one of its workspaces.
     pub under_wsx: bool,
 }
 
@@ -33,24 +21,15 @@ fn looks_like_uuid(s: &str) -> bool {
         })
 }
 
-/// Can this platform tell us which sessions are running?
-///
-/// Detection walks `/proc`, so it is Linux-only. Everywhere else we say so
-/// rather than quietly reporting that nothing is running, which looks
-/// identical to a broken feature.
+/// Detection walks `/proc`, so elsewhere the caller has to say it is unavailable
+/// instead of showing nothing running.
 pub const fn detection_supported() -> bool {
     cfg!(target_os = "linux")
 }
 
-/// Pull `--resume` and `--model` out of a claude command line.
-///
-/// `-r` with no argument is normal (it opens Claude's own picker), so a value
-/// is only taken when it actually looks like a session id — otherwise the
-/// next flag would be swallowed as one.
-///
-/// Which session a process is writing to is what matters. `--session-id`
-/// names it outright. `--fork-session` means it is not the one resumed --
-/// the fork gets an id of its own -- so the one resumed is not running.
+/// `-r` with no argument opens Claude's own picker, so a value counts only when it
+/// looks like a session id. `--fork-session` gives the fork an id of its own, so
+/// the session it resumes is not running.
 pub fn parse_claude_args(args: &[String]) -> (Option<String>, Option<String>) {
     let mut resume_id = None;
     let mut session_id = None;
@@ -84,21 +63,15 @@ pub fn parse_claude_args(args: &[String]) -> (Option<String>, Option<String>) {
     (id, model)
 }
 
-/// The parent pid out of `/proc/<pid>/stat`.
-///
-/// The command name comes second, in parentheses, and may itself contain
-/// spaces and parentheses; only the last `)` reliably ends it.
+/// The command name is in parentheses and can contain spaces and parentheses; only
+/// the last `)` ends it.
 fn ppid_from_stat(stat: &str) -> Option<i32> {
     let after = stat.rsplit_once(')')?.1;
     after.split_whitespace().nth(1)?.parse().ok()
 }
 
-/// Was this process started by wsx itself?
-///
-/// Its parent, not an ancestor, and not the `WSX_*` variables wsx sets:
-/// both of those reach anything started from inside an agent's shell as
-/// well, and a `claude` run by hand from there is not an agent wsx will put
-/// back. wsx runs each agent directly under its own process.
+/// The parent process, not the `WSX_*` variables: a `claude` run by hand in an
+/// agent's shell inherits those, and wsx will not bring it back.
 fn started_by_wsx(pid: i32) -> bool {
     std::fs::read_to_string(format!("/proc/{pid}/stat"))
         .ok()
@@ -165,18 +138,12 @@ pub struct LiveMap {
     pub by_id: HashMap<String, Proc>,
     pub by_cwd: HashMap<String, Proc>,
     pub count: usize,
-    /// False when the platform cannot tell us, as opposed to there being
-    /// nothing to tell.
     pub supported: bool,
 }
 
 impl LiveMap {
-    /// A value that changes whenever the set of running sessions does.
-    ///
-    /// The refresh used to compare counts, which misses the case that
-    /// matters most: one session ends and another starts between two polls,
-    /// the count is unchanged, and the markers quietly describe a state that
-    /// no longer exists. Pids are enough to tell those apart.
+    /// Pids, not a count: one session ending as another starts leaves the count as it
+    /// was.
     pub fn fingerprint(&self) -> u64 {
         let mut pids: Vec<i32> = self
             .by_id
@@ -221,35 +188,28 @@ pub fn live_map() -> LiveMap {
     }
 }
 
-/// Prefix for the tmux sessions this tool creates. Short, and namespaced so we
-/// never touch a session the user made themselves.
 pub const TMUX_PREFIX: &str = "mn-";
 
-/// A stable, short tmux session name for a Claude session id.
 pub fn tmux_name(session_id: &str) -> String {
     let short: String = session_id.chars().take(8).collect();
     format!("{TMUX_PREFIX}{short}")
 }
 
-/// One pane of one tmux session, and what it runs.
 #[derive(Debug, Clone)]
 pub struct Pane {
     pub session: String,
-    /// The pane's process: for a chat started in it, the claude itself.
     pub pid: i32,
     pub start_command: String,
 }
 
-/// Every pane tmux has, or none if it will not say in time.
-///
-/// Bounded like every other call out. A tmux server that is stopped or
-/// wedged never answers, and this is asked at startup and whenever what is
-/// running changes: the browser, `--list` and `--json` all froze on it.
+/// Bounded, because a stopped or wedged tmux server never answers. `-u` because
+/// tmux 3.6 prints a tab as `_` to a client without a UTF-8 locale.
 pub fn tmux_panes() -> Vec<Pane> {
     let deadline = std::time::Instant::now() + std::time::Duration::from_millis(500);
     let Ok(out) = crate::wsx::run(
         &["tmux"],
         &[
+            "-u",
             "list-panes",
             "-a",
             "-F",
@@ -277,26 +237,17 @@ fn parse_panes(out: &str) -> Vec<Pane> {
         .collect()
 }
 
-/// Which Claude session each tmux session is running, by what command its
-/// panes were started with.
-///
-/// Matching on the session *name* only worked while every name was ours to
-/// choose. Once a session can be named whatever you like, the name says
-/// nothing — but `pane_start_command` still carries the `--resume <uuid>`
-/// the pane was launched with, whatever the session ended up called.
+/// By command, not by name: a tmux session can be called anything.
 pub fn by_session_id<'a>(panes: impl IntoIterator<Item = &'a Pane>) -> HashMap<String, String> {
     let mut out = HashMap::new();
     for p in panes {
         if let Some(id) = resume_id_in(&p.start_command) {
-            // First pane wins: a second window on the same chat is still
-            // that chat, and the session it lives in is the one to go to.
             out.entry(id).or_insert_with(|| p.session.clone());
         }
     }
     out
 }
 
-/// Pull the session id out of a command line that mentions `--resume`.
 pub fn resume_id_in(cmd: &str) -> Option<String> {
     let words: Vec<String> = cmd
         .split([' ', '"', '\''])
@@ -306,9 +257,7 @@ pub fn resume_id_in(cmd: &str) -> Option<String> {
     parse_claude_args(&words).0
 }
 
-/// tmux treats `:` and `.` as target syntax, so a name carrying either
-/// cannot be addressed afterwards. Anything else unusual is flattened for
-/// the same reason: a name you cannot type at is not a name.
+/// tmux reads `:` and `.` in a name as target syntax.
 pub fn clean_tmux_name(raw: &str) -> String {
     let mut out: String = raw
         .trim()
@@ -384,15 +333,12 @@ mod tests {
 
     #[test]
     fn this_test_was_not_started_by_wsx() {
-        // Its parent is cargo, whatever terminal it runs in -- including a
-        // wsx agent's, which is exactly the case the parent check is for.
+        // Its parent is cargo, even in a wsx agent's terminal.
         assert!(!started_by_wsx(std::process::id() as i32));
     }
 
     #[test]
     fn swapping_one_session_for_another_is_a_change() {
-        // The refresh used to compare counts. One session ending as another
-        // starts keeps the count identical, and the markers went stale.
         let a = map_of(vec![proc(1, "one"), proc(2, "two")]);
         let b = map_of(vec![proc(1, "one"), proc(3, "three")]);
         assert_eq!(
@@ -415,8 +361,6 @@ mod tests {
 
     #[test]
     fn a_session_is_recognised_whatever_its_tmux_session_is_called() {
-        // The name used to be the only signal, which stopped working the
-        // moment you could choose it yourself.
         let cmd =
             "\"exec claude --resume 026bcdb5-8d88-4ad7-9f23-58649bf4f353 --model claude-opus-5\"";
         assert_eq!(
@@ -474,8 +418,6 @@ mod tests {
 
     #[test]
     fn a_chosen_tmux_name_is_one_tmux_can_address() {
-        // ':' and '.' are target syntax: a session carrying either cannot be
-        // attached to afterwards.
         assert_eq!(clean_tmux_name("eft work"), "eft-work");
         assert_eq!(clean_tmux_name("a:b.c"), "a-b-c");
         assert_eq!(clean_tmux_name("  --trimmed--  "), "trimmed");
@@ -488,7 +430,6 @@ mod tests {
     fn tmux_names_are_namespaced_and_short() {
         let n = tmux_name("026bcdb5-8d88-4ad7-9f23-58649bf4f353");
         assert_eq!(n, "mn-026bcdb5");
-        // the prefix is what keeps us away from sessions the user made
         assert!(n.starts_with(TMUX_PREFIX));
     }
 
@@ -516,8 +457,6 @@ mod tests {
 
     #[test]
     fn a_bare_dash_r_does_not_swallow_the_next_flag() {
-        // `claude -r` on its own opens Claude's own picker; the flag after it
-        // is a flag, not a session.
         let (id, _) = parse_claude_args(&argv("claude --dangerously-skip-permissions -r"));
         assert_eq!(id, None);
         let (id, _) = parse_claude_args(&argv("claude -r --dangerously-skip-permissions"));
@@ -536,7 +475,6 @@ mod tests {
         assert!(!looks_like_uuid("026bcdb5-8d88-4ad7-9f23-58649bf4f35"));
         assert!(!looks_like_uuid("not-a-uuid-at-all-really-nope-nope-x"));
         assert!(!looks_like_uuid(""));
-        // `-r` with no argument must not swallow the next flag
         assert!(!looks_like_uuid("--dangerously-skip-permissions"));
     }
 }
